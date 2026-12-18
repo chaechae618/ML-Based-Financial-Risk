@@ -41,6 +41,7 @@ Credit scoring decides who gets a loan and at what price, and a single number hi
 ## 🏗️ Architecture
 
 ```mermaid
+%%{init: {"htmlLabels": false}}%%
 flowchart LR
     D[("🏠 Loan_Default.csv<br/>148,670 loans")]:::store --> C["🧹 Clean<br/>drop ID and year"]:::rule
     C --> F["⚠️ Fill gaps by outcome group<br/>the leak"]:::warn
