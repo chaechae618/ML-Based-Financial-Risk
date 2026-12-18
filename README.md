@@ -1,11 +1,18 @@
-# Loan default prediction and credit risk profiling
+<div align="center">
 
-A team project that predicts whether a mortgage loan defaults, groups borrowers by credit score and builds a per-group model, and served the result in a Streamlit app.
-The data is the public Kaggle Loan Default table: 148,670 loans from 2019 with 34 columns, about a quarter of them defaulted.
+# 🏦 Loan Default Risk, and Why the Numbers Were Too Good
 
-The notebooks report a neural network with **accuracy 0.95 and default recall 0.98** (threshold 0.3).
-Re-reading them for this write-up shows that this number comes from the data preparation, not from the borrowers: missing values were filled with the average of each loan's own outcome group before the split, and the three fields that are missing for defaulted loans then point straight at the label.
-The per-credit-group random forests, which skip that step, reach **accuracy 0.88 with default recall 0.54**, against 0.76 for always predicting "no default".
+### Predicting mortgage default and explaining risk per credit band, then finding the leak behind a 0.95
+
+<img src="https://img.shields.io/badge/TensorFlow-dense%20network-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white" alt="TensorFlow dense network"> <img src="https://img.shields.io/badge/scikit--learn-tree%2C%20KNN%2C%20RF-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white" alt="scikit-learn tree, KNN, RF"> <img src="https://img.shields.io/badge/Loans-148%2C670-0EA5E9?style=for-the-badge" alt="Loans 148,670"> <img src="https://img.shields.io/badge/Streamlit-app-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit app">
+
+[Journey](docs/JOURNEY.md)
+
+</div>
+
+| 🎯 Problem | 🛠️ What I built | 📈 Result |
+|:--|:--|:--|
+| A single credit score hides why a borrower is risky, so neither lender nor borrower knows what to change | Team notebooks: default classifiers (tree, KNN, dense network) and per-credit-band random forests that rank the drivers of risk | Reported: accuracy **0.95**, recall **0.98** (majority baseline 0.755)<br>Re-reading found a **leak**: gaps were filled using the default label itself |
 
 | | |
 |---|---|
@@ -14,12 +21,44 @@ The per-credit-group random forests, which skip that step, reach **accuracy 0.88
 | Demo | Streamlit app at hongik1.streamlit.app (as listed in my earlier profile) |
 | Stack | pandas, scikit-learn, TensorFlow, klib, yellowbrick, Streamlit |
 
-## Why this project
+## 📌 Overview
 
-Credit scoring decides who gets a loan and at what price, and a single score hides why a borrower is risky.
-We wanted two things a lender and a borrower could both use: a default prediction, and a breakdown of which factors (loan-to-value, debt-to-income, property value) drive risk in each credit band, so that a low-score borrower could be told what to improve.
+A team project that predicts whether a mortgage loan defaults, groups borrowers by credit score and builds a per-group model, and served the result in a Streamlit app.
+The data is the public Kaggle Loan Default table: 148,670 loans from 2019 with 34 columns, about a quarter of them defaulted.
 
-## Design decisions
+The notebooks report a neural network with **accuracy 0.95 and default recall 0.98** (threshold 0.3).
+Re-reading them for this write-up shows that this number comes from the data preparation, not from the borrowers: missing values were filled with the average of each loan's own outcome group before the split, and the three fields that are missing for defaulted loans then point straight at the label.
+The per-credit-group random forests, which skip that step, reach **accuracy 0.88 with default recall 0.54**, against 0.76 for always predicting "no default".
+
+## 💡 Why this exists
+
+> 💳 *Two borrowers, same credit score. One defaults. The score cannot say why, and it cannot tell the other one what to fix.*
+
+Credit scoring decides who gets a loan and at what price, and a single number hides the reasons. We wanted two things a lender and a borrower could both use: **a default prediction, and a breakdown of which factors (loan-to-value, debt-to-income, property value) drive risk in each credit band**, so that a low-score borrower could be told what to improve.
+
+**The twist:** the model scored 0.95, and the more interesting result turned out to be why.
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    D[("🏠 Loan_Default.csv<br/>148,670 loans")]:::store --> C["🧹 Clean<br/>drop ID and year"]:::rule
+    C --> F["⚠️ Fill gaps by outcome group<br/>the leak"]:::warn
+    F --> P["📐 Log, scale, PCA to 4"]:::rule
+    P --> M["🤖 Tree, KNN, dense network"]:::ai
+    C --> K["🧩 K-means on credit score<br/>Low, Medium, High"]:::ai
+    K --> RF["🌲 Random forest per band<br/>importances for advice"]:::ai
+    M & RF --> APP["📱 Streamlit app"]:::out
+    classDef input fill:#FFF3E0,stroke:#FB8C00,stroke-width:2px,color:#E65100
+    classDef ai fill:#EDE7F6,stroke:#7E57C2,stroke-width:2px,color:#4527A0
+    classDef rule fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+    classDef store fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef out fill:#FCE4EC,stroke:#D81B60,stroke-width:2px,color:#880E4F
+    classDef warn fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    classDef hw fill:#ECEFF1,stroke:#546E7A,stroke-width:2px,color:#263238
+```
+
+## 🧭 Design decisions
 
 | Decision | Alternative we rejected | Why |
 |---|---|---|
@@ -29,26 +68,16 @@ We wanted two things a lender and a borrower could both use: a default predictio
 | Pick the network threshold for default recall | Default 0.5 | Missing a default costs more than a false alarm |
 | K-means on credit score into Low, Medium and High, one random forest per group | One global model | Risk factors could differ between credit bands, and per-group importances feed the advice |
 
-## How it works
-
-```mermaid
-flowchart LR
-    A[Loan_Default.csv<br/>148,670 loans] --> B[Clean, drop ID and year]
-    B --> C[Fill gaps by outcome group<br/>the leak, see Evaluation]
-    C --> D[Log, scale, PCA to 4]
-    D --> E[Tree, KNN, dense network<br/>50/50 split]
-    B --> F[K-means on credit score<br/>Low, Medium, High]
-    F --> G[Random forest per group<br/>importances for advice]
-    E & G --> H[Streamlit app]
-```
-
-## Installation and usage
+## 🚀 Quick start
 
     pip install pandas numpy scikit-learn tensorflow klib yellowbrick seaborn
     # download Loan_Default.csv from Kaggle and set the paths in the notebooks
     python eval/leakage_check.py --csv path/to/Loan_Default.csv
 
-## Evaluation
+## 📊 Evaluation
+
+> [!WARNING]
+> Missing values were filled separately for defaulted and repaid loans. After the fill, `rate_of_interest` and `Upfront_charges` carry the label (mutual information **0.553** and **0.552**, against 0.203 for debt-to-income), which explains much of the 0.95.
 
 ### What the notebooks report
 
@@ -98,7 +127,7 @@ The Kaggle file is not in this repository and the script has not been run here (
 - `LTV` and `property_value` are also missing more often for some loans; how far their missingness tracks the label is something the check above measures.
 - Single split, no cross-validation, accuracy as the headline on imbalanced data.
 
-## What came next
+## 🔭 What came next
 
 1. Run `leakage_check.py` and report setting C (no group fill, no default-missing fields) as the model's real score, with ROC-AUC and PR-AUC instead of accuracy.
 2. Replace the credit-score bands with groups that actually differ in default rate, for example by loan-to-value and debt-to-income, which carry most of the signal.
@@ -106,7 +135,7 @@ The Kaggle file is not in this repository and the script has not been run here (
 
 This project is where I learned to check the data preparation before the model; the same check found a validation-on-training-data problem later in [the food recognition project](https://github.com/chaechae618/2025_1_Food_recommendation_service).
 
-## Repository layout
+## 🗂️ Repository layout
 
 | Path | Contents |
 |---|---|
@@ -116,7 +145,7 @@ This project is where I learned to check the data preparation before the model; 
 | `eval/leakage_check.py` | Four preparations, one model: how much of the score is leakage |
 | `docs/JOURNEY.md` | How the project developed |
 
-## What I learned
+## 🧠 What I learned
 
 An imputation step can carry the label into the features as effectively as a label column.
 When one model is far ahead of the others on tabular data, the first question is what that model sees that the others do not.
